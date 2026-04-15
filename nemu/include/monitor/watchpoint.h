@@ -11,7 +11,7 @@ typedef struct watchpoint {
 
 void init_wp_pool();
 WP* new_wp();
-void free_wp(int NO);
+void free_wp(WP *wp);
 WP* get_head_wp();
 bool check_watchpoints();
 

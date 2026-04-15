@@ -2,52 +2,63 @@
 #include "monitor/watchpoint.h"
 #include "monitor/expr.h"
 #include <string.h>
+#include <assert.h>
 
 #define NR_WP 32
 
 static WP wp_pool[NR_WP];
-static bool wp_used[NR_WP];
 static WP *head = NULL;
+static WP *free_ = NULL;
 
 void init_wp_pool() {
   for (int i = 0; i < NR_WP; i++) {
-    wp_used[i] = false;
     wp_pool[i].NO = i;
     wp_pool[i].expr[0] = '\0';
     wp_pool[i].value = 0;
-    wp_pool[i].next = NULL;
+    wp_pool[i].next = (i == NR_WP - 1) ? NULL : &wp_pool[i + 1];
   }
   head = NULL;
+  free_ = &wp_pool[0];
 }
 
 WP* new_wp() {
-  for (int i = 0; i < NR_WP; i++) {
-    if (!wp_used[i]) {
-      wp_used[i] = true;
-      wp_pool[i].next = head;
-      head = &wp_pool[i];
-      return &wp_pool[i];
-    }
+  if (free_ == NULL) {
+    assert(0);
   }
-  return NULL; // full
+
+  WP *wp = free_;
+  free_ = free_->next;
+
+  wp->next = head;
+  head = wp;
+  wp->expr[0] = '\0';
+  wp->value = 0;
+
+  return wp;
 }
 
-void free_wp(int NO) {
-  if (NO < 0 || NO >= NR_WP) {
+void free_wp(WP *wp) {
+  if (wp == NULL) {
     return;
   }
-  if (!wp_used[NO]) return;
 
-  // remove from list
-  if (head == &wp_pool[NO]) {
+  if (head == wp) {
     head = head->next;
   } else {
     WP *p = head;
-    while (p && p->next != &wp_pool[NO]) p = p->next;
-    if (p) p->next = wp_pool[NO].next;
+    while (p != NULL && p->next != wp) {
+      p = p->next;
+    }
+    if (p == NULL) {
+      return;
+    }
+    p->next = wp->next;
   }
 
-  wp_used[NO] = false;
+  wp->expr[0] = '\0';
+  wp->value = 0;
+  wp->next = free_;
+  free_ = wp;
 }
 
 WP* get_head_wp() {

@@ -4,7 +4,6 @@
 #include "monitor/expr.h"
 #include <stdlib.h>
 #include <string.h>
-// #include <stdbool.h>
 #include <readline/readline.h>
 #include <readline/history.h>
 
@@ -147,7 +146,7 @@ void execute_cmd(char *cmdline) {
     bool success = true;
     wp->value = expr(wp->expr, &success);
     if (!success) {
-      free_wp(wp->NO);
+      free_wp(wp);
       printf("Invalid expression: %s\n", wp->expr);
       return;
     }
@@ -162,7 +161,15 @@ void execute_cmd(char *cmdline) {
       printf("Invalid watchpoint number: %s\n", args);
       return;
     }
-    free_wp(no);
+    WP *wp = get_head_wp();
+    while (wp != NULL && wp->NO != no) {
+      wp = wp->next;
+    }
+    if (wp == NULL) {
+      printf("Watchpoint %d not found\n", no);
+      return;
+    }
+    free_wp(wp);
     printf("Watchpoint %d deleted\n", no);
   } else {
     printf("Unknown command '%s'. Type 'help' for a list of commands.\n", cmd);
