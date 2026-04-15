@@ -7,33 +7,50 @@
 #include <assert.h>
 
 enum {
-  TK_NOTYPE = 256, TK_EQ, TK_NEQ, TK_NUM, TK_REG,
-  TK_AND, TK_OR
+  TK_NOTYPE = 256, TK_EQ, TK_NEQ, TK_AND, TK_OR,
+  TK_NUM, TK_HEX, TK_REG, TK_NEG, TK_DEREF
 };
 
 static struct rule {
   char *regex;
   int token_type;
 } rules[] = {
-  {" +", TK_NOTYPE},              // spaces
-  {"\\+", '+'},                   // plus
-  {"-", '-'},                     // minus
-  {"\\*", '*'},                   // multiply
-  {"/", '/'},                     // divide
-  {"\\(", '('},                   // left parenthesis
-  {"\\)", ')'},                   // right parenthesis
-  {"==", TK_EQ},                  // equal
-  {"!=", TK_NEQ},                 // not equal
-  {"&&", TK_AND},                 // logical and
-  {"\\|\\|", TK_OR},              // logical or
+  {" +", TK_NOTYPE},                    // spaces
+  {"==", TK_EQ},                        // equal
+  {"!=", TK_NEQ},                       // not equal
+  {"&&", TK_AND},                       // logical and
+  {"\\|\\|", TK_OR},                    // logical or
+  {"\\+", '+'},                         // plus
+  {"-", '-'},                           // minus
+  {"\\*", '*'},                         // multiply / deref
+  {"/", '/'},                           // divide
+  {"\\(", '('},                         // left parenthesis
+  {"\\)", ')'},                         // right parenthesis
   {"\\$[a-zA-Z_][a-zA-Z0-9_]*", TK_REG}, // register like $eax
-  {"0x[0-9a-fA-F]+", TK_NUM},     // hex number
-  {"[0-9]+", TK_NUM}              // decimal number
+  {"0[xX][0-9a-fA-F]+", TK_HEX},         // hex number
+  {"[0-9]+", TK_NUM}                     // decimal number
 };
 
 #define NR_REGEX (sizeof(rules) / sizeof(rules[0]))
 
 static regex_t re[NR_REGEX];
+
+typedef struct token {
+  int type;
+  char str[32];
+} Token;
+
+static Token tokens[64];
+static int nr_token;
+
+static bool is_binary_op(int type) {
+  return type == '+' || type == '-' || type == '*' || type == '/' ||
+         type == TK_EQ || type == TK_NEQ || type == TK_AND || type == TK_OR;
+}
+
+static bool is_value_token(int type) {
+  return type == TK_NUM || type == TK_HEX || type == TK_REG || type == ')';
+}
 
 void init_regex() {
   int i;
@@ -48,14 +65,6 @@ void init_regex() {
     }
   }
 }
-
-typedef struct token {
-  int type;
-  char str[32];
-} Token;
-
-Token tokens[32];
-int nr_token;
 
 static bool make_token(char *e) {
   int position = 0;
@@ -102,6 +111,18 @@ static bool make_token(char *e) {
     }
   }
 
+  for (i = 0; i < nr_token; i++) {
+    if (tokens[i].type == '*') {
+      if (i == 0 || (!is_value_token(tokens[i - 1].type))) {
+        tokens[i].type = TK_DEREF;
+      }
+    } else if (tokens[i].type == '-') {
+      if (i == 0 || (!is_value_token(tokens[i - 1].type))) {
+        tokens[i].type = TK_NEG;
+      }
+    }
+  }
+
   return true;
 }
 
@@ -119,27 +140,56 @@ static bool check_parentheses(int p, int q) {
   return (count == 0);
 }
 
-// 找到主导运算符（考虑优先级）
-static int find_dominant_op(int p, int q) {
-  if (p > q) return -1;
-  
+static int precedence(int type) {
+  switch (type) {
+    case TK_OR: return 1;
+    case TK_AND: return 2;
+    case TK_EQ:
+    case TK_NEQ: return 3;
+    case '+':
+    case '-': return 4;
+    case '*':
+    case '/': return 5;
+    case TK_NEG:
+    case TK_DEREF: return 6;
+    default: return 100;
+  }
+}
+
+// 找主运算符: 优先级最低且最右侧(保证左结合)
+static int find_main_op(int p, int q) {
   int count = 0;
-  int op = -1;
-  
-  // 从右到左扫描，找到最低优先级的运算符
-  for (int i = q; i >= p; i--) {
-    if (tokens[i].type == ')') count++;
-    else if (tokens[i].type == '(') count--;
-    else if (count == 0) {
-      if (tokens[i].type == TK_OR) return i;
-      else if (tokens[i].type == TK_AND && op == -1) op = i;
-      else if ((tokens[i].type == TK_EQ || tokens[i].type == TK_NEQ) && op == -1) op = i;
-      else if ((tokens[i].type == '+' || tokens[i].type == '-') && op == -1) op = i;
-      else if ((tokens[i].type == '*' || tokens[i].type == '/') && op == -1) op = i;
+  int main_op = -1;
+  int min_prio = 100;
+
+  for (int i = p; i <= q; i++) {
+    int type = tokens[i].type;
+    if (type == '(') {
+      count++;
+      continue;
+    }
+    if (type == ')') {
+      count--;
+      if (count < 0) {
+        return -1;
+      }
+      continue;
+    }
+    if (count != 0) {
+      continue;
+    }
+    if (!is_binary_op(type)) {
+      continue;
+    }
+
+    int prio = precedence(type);
+    if (prio <= min_prio) {
+      min_prio = prio;
+      main_op = i;
     }
   }
-  
-  return op;
+
+  return main_op;
 }
 
 // 获取寄存器值
@@ -173,49 +223,56 @@ static uint32_t get_reg_value(const char *reg_name, bool *success) {
   return 0;
 }
 
-// 递归求值
 static uint32_t eval(int p, int q, bool *success) {
   if (p > q) {
     *success = false;
     return 0;
   }
-  
-  // 单个token
+
   if (p == q) {
     if (tokens[p].type == TK_NUM) {
-      if (tokens[p].str[0] == '0' && tokens[p].str[1] == 'x') {
-        return strtoul(tokens[p].str, NULL, 16);
-      } else {
-        return atoi(tokens[p].str);
-      }
+      return strtoul(tokens[p].str, NULL, 10);
+    } else if (tokens[p].type == TK_HEX) {
+      return strtoul(tokens[p].str, NULL, 16);
     } else if (tokens[p].type == TK_REG) {
       return get_reg_value(tokens[p].str + 1, success);
-    } else {
-      *success = false;
-      return 0;
     }
-  }
-  
-  // 括号包围
-  if (check_parentheses(p, q)) {
-    return eval(p + 1, q - 1, success);
-  }
-  
-  // 找主导运算符
-  int op = find_dominant_op(p, q);
-  
-  if (op == -1) {
     *success = false;
     return 0;
   }
-  
+
+  if (check_parentheses(p, q)) {
+    return eval(p + 1, q - 1, success);
+  }
+
+  if (tokens[p].type == TK_NEG || tokens[p].type == TK_DEREF) {
+    uint32_t rhs = eval(p + 1, q, success);
+    if (!*success) {
+      return 0;
+    }
+    if (tokens[p].type == TK_NEG) {
+      return (uint32_t)(-(int32_t)rhs);
+    } else {
+      return vaddr_read(rhs, 4);
+    }
+  }
+
+  int op = find_main_op(p, q);
+  if (op < 0) {
+    *success = false;
+    return 0;
+  }
+
   uint32_t val1 = eval(p, op - 1, success);
-  if (!*success) return 0;
-  
+  if (!*success) {
+    return 0;
+  }
+
   uint32_t val2 = eval(op + 1, q, success);
-  if (!*success) return 0;
-  
-  // 执行运算
+  if (!*success) {
+    return 0;
+  }
+
   switch (tokens[op].type) {
     case '+': return val1 + val2;
     case '-': return val1 - val2;
@@ -237,6 +294,7 @@ static uint32_t eval(int p, int q, bool *success) {
 }
 
 uint32_t expr(char *e, bool *success) {
+  *success = true;
   if (!make_token(e)) {
     *success = false;
     return 0;
@@ -246,6 +304,6 @@ uint32_t expr(char *e, bool *success) {
     *success = false;
     return 0;
   }
-  
+
   return eval(0, nr_token - 1, success);
 }
