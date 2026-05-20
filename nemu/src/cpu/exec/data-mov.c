@@ -78,13 +78,14 @@ make_EHelper(movsx) {
 
 make_EHelper(movzx) {
   id_dest->width = decoding.is_operand_size_16 ? 2 : 4;
-  t2 = id_src->val;
-  if (id_src->width == 1) {
-    t2 &= 0xff;
+
+  if (decoding.opcode == 0x1b6) {
+    t2 = id_src->val & 0xff;
   }
-  else if (id_src->width == 2) {
-    t2 &= 0xffff;
+  else {
+    t2 = id_src->val & 0xffff;
   }
+
   operand_write(id_dest, &t2);
   print_asm_template2(movzx);
 }
