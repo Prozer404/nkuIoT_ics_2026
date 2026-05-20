@@ -13,7 +13,12 @@ make_EHelper(jcc) {
 }
 
 make_EHelper(jmp_rm) {
-  decoding.jmp_eip = id_dest->val;
+  if (id_dest->type == OP_TYPE_MEM) {
+    rtl_lm(&decoding.jmp_eip, &id_dest->addr, 4);
+  }
+  else {
+    decoding.jmp_eip = id_dest->val;
+  }
   decoding.is_jmp = 1;
   print_asm("jmp *%s", id_dest->str);
 }
