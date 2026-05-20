@@ -86,6 +86,8 @@ make_DHelper(r);
 make_DHelper(E);
 make_DHelper(gp7_E);
 make_DHelper(test_I);
+make_DHelper(test_I2E);
+make_DHelper(test_G2E);
 make_DHelper(SI);
 make_DHelper(G2E);
 make_DHelper(E2G);
@@ -106,6 +108,7 @@ make_DHelper(a2O);
 make_DHelper(J);
 
 make_DHelper(push_SI);
+make_DHelper(push_I);
 
 make_DHelper(in_I2a);
 make_DHelper(in_dx2a);

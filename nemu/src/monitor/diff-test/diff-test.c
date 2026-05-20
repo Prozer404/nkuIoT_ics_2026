@@ -147,9 +147,16 @@ void difftest_step(uint32_t eip) {
   gdb_si();
   gdb_getregs(&r);
 
-  // TODO: Check the registers state with QEMU.
-  // Set `diff` as `true` if they are not the same.
-  TODO();
+  if (r.eax != cpu.eax || r.ecx != cpu.ecx || r.edx != cpu.edx ||
+      r.ebx != cpu.ebx || r.esp != cpu.esp || r.ebp != cpu.ebp ||
+      r.esi != cpu.esi || r.edi != cpu.edi || r.eip != cpu.eip) {
+    diff = true;
+    Log("Diff at eip = 0x%08x", eip);
+    Log("NEMU: eax=%08x ecx=%08x edx=%08x ebx=%08x esp=%08x ebp=%08x esi=%08x edi=%08x",
+        cpu.eax, cpu.ecx, cpu.edx, cpu.ebx, cpu.esp, cpu.ebp, cpu.esi, cpu.edi);
+    Log("QEMU: eax=%08x ecx=%08x edx=%08x ebx=%08x esp=%08x ebp=%08x esi=%08x edi=%08x",
+        r.eax, r.ecx, r.edx, r.ebx, r.esp, r.ebp, r.esi, r.edi);
+  }
 
   if (diff) {
     //nemu_state = NEMU_END;

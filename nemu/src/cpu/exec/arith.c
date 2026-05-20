@@ -1,38 +1,64 @@
 #include "cpu/exec.h"
 
-make_EHelper(add) {
-  TODO();
+#define ARITH_BINARY(name, op) \
+  make_EHelper(name) { \
+    rtl_##op(&t2, &id_dest->val, &id_src->val); \
+    operand_write(id_dest, &t2); \
+    rtl_update_ZFSF(&t2, id_dest->width); \
+    rtl_sltu(&t1, &id_dest->val, &t2); \
+    rtl_set_CF(&t1); \
+    rtl_xor(&t0, &id_dest->val, &id_src->val); \
+    rtl_not(&t0); \
+    rtl_xor(&t1, &id_dest->val, &t2); \
+    rtl_and(&t0, &t0, &t1); \
+    rtl_msb(&t0, &t0, id_dest->width); \
+    rtl_set_OF(&t0); \
+    print_asm_template2(name); \
+  }
 
-  print_asm_template2(add);
-}
-
-make_EHelper(sub) {
-  TODO();
-
-  print_asm_template2(sub);
-}
+ARITH_BINARY(add, add)
+ARITH_BINARY(sub, sub)
 
 make_EHelper(cmp) {
-  TODO();
-
+  rtl_sub(&t2, &id_dest->val, &id_src->val);
+  rtl_update_ZFSF(&t2, id_dest->width);
+  rtl_sltu(&t1, &id_dest->val, &t2);
+  rtl_set_CF(&t1);
+  rtl_xor(&t0, &id_dest->val, &id_src->val);
+  rtl_not(&t0);
+  rtl_xor(&t1, &id_dest->val, &t2);
+  rtl_and(&t0, &t0, &t1);
+  rtl_msb(&t0, &t0, id_dest->width);
+  rtl_set_OF(&t0);
   print_asm_template2(cmp);
 }
 
 make_EHelper(inc) {
-  TODO();
-
+  rtl_addi(&t2, &id_dest->val, 1);
+  operand_write(id_dest, &t2);
+  rtl_update_ZFSF(&t2, id_dest->width);
+  rtl_eqi(&t0, &t2, 1 << (id_dest->width * 8 - 1));
+  rtl_set_OF(&t0);
   print_asm_template1(inc);
 }
 
 make_EHelper(dec) {
-  TODO();
-
+  rtl_subi(&t2, &id_dest->val, 1);
+  operand_write(id_dest, &t2);
+  rtl_update_ZFSF(&t2, id_dest->width);
+  rtl_eqi(&t0, &id_dest->val, 1 << (id_dest->width * 8 - 1));
+  rtl_set_OF(&t0);
   print_asm_template1(dec);
 }
 
 make_EHelper(neg) {
-  TODO();
-
+  rtl_sub(&t2, &tzero, &id_dest->val);
+  operand_write(id_dest, &t2);
+  rtl_update_ZFSF(&t2, id_dest->width);
+  rtl_neq0(&t0, &id_dest->val);
+  rtl_set_CF(&t0);
+  rtl_eqi(&t0, &id_dest->val, 1 << (id_dest->width * 8 - 1));
+  rtl_set_OF(&t0);
   print_asm_template1(neg);
 }
 
@@ -104,7 +130,6 @@ make_EHelper(mul) {
   print_asm_template1(mul);
 }
 
-// imul with one operand
 make_EHelper(imul1) {
   rtl_lr(&t0, R_EAX, id_dest->width);
   rtl_imul(&t0, &t1, &id_dest->val, &t0);
@@ -128,7 +153,6 @@ make_EHelper(imul1) {
   print_asm_template1(imul);
 }
 
-// imul with two operands
 make_EHelper(imul2) {
   rtl_sext(&id_src->val, &id_src->val, id_src->width);
   rtl_sext(&id_dest->val, &id_dest->val, id_dest->width);
@@ -139,7 +163,6 @@ make_EHelper(imul2) {
   print_asm_template2(imul);
 }
 
-// imul with three operands
 make_EHelper(imul3) {
   rtl_sext(&id_src->val, &id_src->val, id_src->width);
   rtl_sext(&id_src2->val, &id_src2->val, id_src->width);

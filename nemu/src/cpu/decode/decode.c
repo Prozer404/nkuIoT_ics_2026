@@ -28,17 +28,20 @@ static inline make_DopHelper(I) {
  */
 /* sign immediate */
 static inline make_DopHelper(SI) {
-  assert(op->width == 1 || op->width == 4);
+  assert(op->width == 1 || op->width == 2 || op->width == 4);
 
   op->type = OP_TYPE_IMM;
 
-  /* TODO: Use instr_fetch() to read `op->width' bytes of memory
-   * pointed by `eip'. Interpret the result as a signed immediate,
-   * and assign it to op->simm.
-   *
-   op->simm = ???
-   */
-  TODO();
+  uint32_t imm = instr_fetch(eip, op->width);
+  if (op->width == 1) {
+    op->simm = (int8_t)imm;
+  }
+  else if (op->width == 2) {
+    op->simm = (int16_t)imm;
+  }
+  else {
+    op->simm = (int32_t)imm;
+  }
 
   rtl_li(&op->val, op->simm);
 
@@ -110,6 +113,10 @@ static inline make_DopHelper(O) {
  * Ev <- Gv
  */
 make_DHelper(G2E) {
+  decode_op_rm(eip, id_dest, true, id_src, true);
+}
+
+make_DHelper(test_G2E) {
   decode_op_rm(eip, id_dest, true, id_src, true);
 }
 
@@ -196,6 +203,11 @@ make_DHelper(test_I) {
   decode_op_I(eip, id_src, true);
 }
 
+make_DHelper(test_I2E) {
+  decode_op_rm(eip, id_dest, true, NULL, false);
+  decode_op_I(eip, id_src, true);
+}
+
 make_DHelper(SI2E) {
   assert(id_dest->width == 2 || id_dest->width == 4);
   decode_op_rm(eip, id_dest, true, NULL, false);
@@ -268,6 +280,10 @@ make_DHelper(J) {
 
 make_DHelper(push_SI) {
   decode_op_SI(eip, id_dest, true);
+}
+
+make_DHelper(push_I) {
+  decode_op_I(eip, id_dest, true);
 }
 
 make_DHelper(in_I2a) {

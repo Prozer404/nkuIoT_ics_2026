@@ -81,6 +81,6 @@ DEPS = $(addprefix $(DST_DIR)/, $(addsuffix .d, $(basename $(SRCS))))
 # Dependent AM and libraries
 .PHONY: $(LIBS) am
 am:
-	@$(MAKE) -C $(AM_HOME)
+	@$(MAKE) -C $(AM_HOME)/am ARCH=$(ARCH)
 $(sort $(LIBS)): %:
 	-@$(MAKE) -C $(AM_HOME)/libs/$*
