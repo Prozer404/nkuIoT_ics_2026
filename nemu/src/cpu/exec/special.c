@@ -27,7 +27,7 @@ make_EHelper(inv) {
       "* The machine is always right!\n"
       "* Every line of untested code is always wrong!\33[0m\n\n", logo);
 
-  nemu_state = NEMU_END;
+  nemu_state.state = NEMU_END;
 
   print_asm("invalid opcode");
 }
@@ -37,7 +37,7 @@ make_EHelper(nemu_trap) {
 
   printf("\33[1;31mnemu: HIT %s TRAP\33[0m at eip = 0x%08x\n\n",
       (cpu.eax == 0 ? "GOOD" : "BAD"), cpu.eip);
-  nemu_state = NEMU_END;
+  nemu_state.state = NEMU_END;
 
 #ifdef DIFF_TEST
   extern void diff_test_skip_qemu();
