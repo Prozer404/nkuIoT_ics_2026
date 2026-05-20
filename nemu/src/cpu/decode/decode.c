@@ -208,6 +208,13 @@ make_DHelper(test_I2E) {
   decode_op_I(eip, id_src, true);
 }
 
+make_DHelper(gp3_E) {
+  decode_op_rm(eip, id_dest, true, NULL, false);
+  if (decoding.ext_opcode == 0 || decoding.ext_opcode == 1) {
+    decode_op_I(eip, id_src, true);
+  }
+}
+
 make_DHelper(SI2E) {
   assert(id_dest->width == 2 || id_dest->width == 4);
   decode_op_rm(eip, id_dest, true, NULL, false);
