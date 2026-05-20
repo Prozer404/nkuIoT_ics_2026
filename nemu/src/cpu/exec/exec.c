@@ -41,28 +41,28 @@ static make_EHelper(name) { \
 
 /* 0x80, 0x81, 0x83 */
 make_group(gp1,
-    IDEX(I2E, add), IDEX(I2E, or), IDEX(I2E, adc), IDEX(I2E, sbb),
-    IDEX(I2E, and), IDEX(I2E, sub), IDEX(I2E, xor), IDEX(I2E, cmp))
+    EX(add), EX(or), EX(adc), EX(sbb),
+    EX(and), EX(sub), EX(xor), EX(cmp))
 
   /* 0xc0, 0xc1, 0xd0, 0xd1, 0xd2, 0xd3 */
 make_group(gp2,
     EMPTY, EMPTY, EMPTY, EMPTY,
-    IDEX(gp2_Ib2E, shl), IDEX(gp2_Ib2E, shr), EMPTY, IDEX(gp2_Ib2E, sar))
+    EX(shl), EX(shr), EMPTY, EX(sar))
 
   /* 0xf6, 0xf7 */
 make_group(gp3,
-    IDEX(test_I2E, test), IDEX(test_I2E, test), IDEX(E, not), IDEX(E, neg),
-    IDEX(E, mul), IDEX(E, imul1), IDEX(E, div), IDEX(E, idiv))
+    EX(test), EX(test), EX(not), EX(neg),
+    EX(mul), EX(imul1), EX(div), EX(idiv))
 
   /* 0xfe */
 make_group(gp4,
-    IDEX(E, inc), IDEX(E, dec), EMPTY, EMPTY,
+    EX(inc), EX(dec), EMPTY, EMPTY,
     EMPTY, EMPTY, EMPTY, EMPTY)
 
   /* 0xff */
 make_group(gp5,
-    IDEX(E, inc), IDEX(E, dec), EX(call), EX(call_rm),
-    EMPTY, EX(jmp_rm), EMPTY, IDEX(E, push))
+    EX(inc), EX(dec), EX(call_rm), EX(call_rm),
+    EMPTY, EX(jmp_rm), EMPTY, EX(push))
 
   /* 0x0f 0x01*/
 make_group(gp7,
